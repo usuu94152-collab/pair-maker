@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>체육수업 짝 편성 프로그램</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0d1b2a;
+      --surface:  rgba(255,255,255,0.05);
+      --surface2: rgba(255,255,255,0.09);
+      --border:   rgba(255,255,255,0.09);
+      --accent:   #00c6ff;
+      --accent2:  #7c6aff;
+      --male:     #38bdf8;
+      --female:   #f472b6;
+      --green:    #4ade80;
+      --orange:   #fb923c;
+      --yellow:   #fbbf24;
+      --red:      #f87171;
+      --text:     #e8f0fe;
+      --text2:    #8aa0b8;
+      --text3:    #3e5568;
+      --radius:   14px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Noto Sans KR', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(ellipse 60% 40% at 15% 5%,  rgba(0,198,255,0.07) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 40% at 85% 90%, rgba(124,106,255,0.07) 0%, transparent 60%);
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ─── 헤더 ─── */
+    header {
+      position: sticky; top: 0; z-index: 200;
+      background: rgba(13,27,42,0.88);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
+      height: 62px;
+      display: flex; align-items: center;
+      padding: 0 28px; gap: 14px;
+    }
+    .logo {
+      width: 36px; height: 36px; flex-shrink: 0;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 19px;
+      box-shadow: 0 0 18px rgba(0,198,255,0.35);
+    }
+    .logo-text h1 { font-size: 17px; font-weight: 900; letter-spacing: -0.4px; }
+    .logo-text p  { font-size: 11px; color: var(--text2); margin-top: 1px; }
+
+    /* 탭 */
+    nav {
+      margin-left: auto;
+      display: flex; gap: 4px;
+    }
+    .tab-btn {
+      padding: 7px 16px;
+      border-radius: 9px; border: none;
+      font-family: inherit; font-size: 13px; font-weight: 700;
+      cursor: pointer; transition: all 0.18s;
+      background: transparent; color: var(--text2);
+    }
+    .tab-btn:hover { background: var(--surface2); color: var(--text); }
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(0,198,255,0.2), rgba(124,106,255,0.2));
+      color: var(--accent);
+      border: 1px solid rgba(0,198,255,0.25);
+    }
+
+    /* ─── 페이지 ─── */
+    .page { display: none; position: relative; z-index: 1; }
+    .page.active { display: block; }
+
+    main {
+      max-width: 1000px; margin: 0 auto;
+      padding: 32px 24px 80px;
+      display: flex; flex-direction: column; gap: 20px;
+    }
+
+    /* ─── 카드 ─── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 24px;
+    }
+    .card-title {
+      font-size: 14px; font-weight: 700;
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 18px; padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-icon {
+      width: 28px; height: 28px;
+      background: var(--surface2); border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px;
+    }
+
+    /* ─── 드롭존 ─── */
+    .drop-zone {
+      border: 2px dashed rgba(0,198,255,0.28);
+      border-radius: 12px; padding: 36px 20px;
+      text-align: center; cursor: pointer;
+      transition: all 0.22s;
+      background: rgba(0,198,255,0.03);
+      user-select: none;
+    }
+    .drop-zone:hover, .drop-zone.over {
+      border-color: var(--accent);
+      background: rgba(0,198,255,0.07);
+    }
+    .drop-icon  { font-size: 40px; margin-bottom: 9px; display: block; }
+    .drop-main  { font-size: 14px; font-weight: 700; color: var(--accent); }
+    .drop-sub   { font-size: 12px; color: var(--text3); margin-top: 4px; }
+    input[type=file] { display: none; }
+
+    /* ─── 버튼 ─── */
+    .btn-primary {
+      width: 100%; padding: 17px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none; border-radius: var(--radius);
+      color: #0d1b2a; font-size: 16px; font-weight: 900;
+      cursor: pointer; letter-spacing: 0.2px;
+      box-shadow: 0 6px 28px rgba(0,198,255,0.28);
+      transition: transform 0.18s, box-shadow 0.18s;
+      font-family: inherit;
+    }
+    .btn-primary:hover  { transform: translateY(-2px); box-shadow: 0 10px 36px rgba(0,198,255,0.4); }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-primary:disabled {
+      background: var(--surface2); color: var(--text3);
+      box-shadow: none; cursor: not-allowed; transform: none;
+    }
+    .btn-ghost {
+      padding: 9px 18px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 9px; color: var(--text2);
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      transition: all 0.18s; font-family: inherit;
+    }
+    .btn-ghost:hover { background: var(--surface2); color: var(--text); }
+    .btn-danger {
+      padding: 7px 14px;
+      background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.25);
+      border-radius: 8px; color: var(--red);
+      font-size: 12px; font-weight: 700; cursor: pointer;
+      transition: all 0.18s; font-family: inherit;
+    }
+    .btn-danger:hover { background: rgba(248,113,113,0.2); }
+
+    /* ─── 오류/상태 박스 ─── */
+    .err-box {
+      display: none;
+      background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.28);
+      border-radius: 10px; padding: 11px 15px;
+      color: #fca5a5; font-size: 13px; white-space: pre-wrap; margin-top: 12px;
+    }
+    .info-box {
+      background: rgba(0,198,255,0.07); border: 1px solid rgba(0,198,255,0.2);
+      border-radius: 10px; padding: 11px 15px;
+      color: var(--text2); font-size: 13px;
+    }
+
+    /* ─── 뱃지 ─── */
+    .badge {
+      border-radius: 7px; padding: 3px 10px;
+      font-size: 12px; font-weight: 700;
+    }
+    .b-total  { background: rgba(0,198,255,0.15);  color: var(--accent); }
+    .b-male   { background: rgba(56,189,248,0.15); color: var(--male); }
+    .b-female { background: rgba(244,114,182,0.15);color: var(--female); }
+
+    /* ─── 테이블 ─── */
+    .t-scroll {
+      max-height: 200px; overflow-y: auto;
+      border-radius: 10px; border: 1px solid var(--border);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead th {
+      padding: 9px 13px; text-align: left;
+      color: var(--text2); font-weight: 600;
+      background: rgba(255,255,255,0.04);
+      position: sticky; top: 0;
+      border-bottom: 1px solid var(--border);
+    }
+    tbody tr { transition: background 0.12s; }
+    tbody tr:hover { background: rgba(255,255,255,0.03); }
+    tbody td { padding: 7px 13px; }
+    .g-pill { display: inline-block; border-radius: 5px; padding: 1px 7px; font-size: 11px; font-weight: 700; }
+    .g-m { background: rgba(56,189,248,0.15); color: var(--male); }
+    .g-f { background: rgba(244,114,182,0.15); color: var(--female); }
+    .g-u { background: rgba(255,255,255,0.08); color: var(--text2); }
+
+    /* ─── 학급 카드 그리드 (관리 탭) ─── */
+    .class-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+    }
+    .class-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px 18px;
+      display: flex; align-items: center; gap: 12px;
+      transition: border-color 0.18s;
+    }
+    .class-item:hover { border-color: rgba(0,198,255,0.3); }
+    .class-item-icon {
+      width: 40px; height: 40px; flex-shrink: 0;
+      background: linear-gradient(135deg, rgba(0,198,255,0.15), rgba(124,106,255,0.15));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+    .class-item-info { flex: 1; min-width: 0; }
+    .class-item-name { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .class-item-meta { font-size: 11px; color: var(--text2); margin-top: 2px; }
+    .class-empty {
+      grid-column: 1 / -1;
+      text-align: center; padding: 40px;
+      color: var(--text3); font-size: 14px;
+    }
+
+    /* ─── 학급 선택기 (편성 탭) ─── */
+    .class-select-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 10px;
+    }
+    .class-select-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px 14px;
+      text-align: center; cursor: pointer;
+      transition: all 0.18s; font-family: inherit;
+      display: flex; flex-direction: column; align-items: center; gap: 7px;
+    }
+    .class-select-btn:hover {
+      border-color: rgba(0,198,255,0.4);
+      background: rgba(0,198,255,0.05);
+    }
+    .class-select-btn.selected {
+      border-color: var(--accent);
+      background: rgba(0,198,255,0.1);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .csb-icon  { font-size: 26px; }
+    .csb-name  { font-size: 14px; font-weight: 800; color: var(--text); }
+    .csb-count { font-size: 11px; color: var(--text2); }
+
+    /* ─── 선택된 학급 인원 미리보기 ─── */
+    #selected-class-info { display: none; margin-top: 18px; }
+    .sci-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px;
+    }
+
+    /* ─── 텍스트에어리어 ─── */
+    textarea {
+      width: 100%; resize: vertical;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 14px;
+      color: var(--text); font-size: 13px; font-family: inherit;
+      line-height: 1.7; outline: none;
+      transition: border-color 0.18s;
+    }
+    textarea:focus { border-color: rgba(0,198,255,0.4); }
+    textarea::placeholder { color: var(--text3); }
+    .hint { font-size: 12px; color: var(--text3); margin-bottom: 8px; line-height: 1.6; }
+    .prev-count { margin-top: 7px; font-size: 12px; color: var(--accent); min-height: 18px; }
+
+    /* ─── 결과 ─── */
+    #result-wrap { display: none; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
+      gap: 11px; margin-bottom: 22px;
+    }
+    .stat-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 11px; padding: 13px;
+    }
+    .stat-label { font-size: 11px; color: var(--text3); margin-bottom: 4px; }
+    .stat-val   { font-size: 23px; font-weight: 900; }
+    .teams-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 13px;
+    }
+    .team-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 17px;
+      opacity: 0; transform: translateY(16px);
+      transition: opacity 0.32s, transform 0.32s;
+    }
+    .team-card.show { opacity: 1; transform: none; }
+    .team-card.mixed { border-color: rgba(0,198,255,0.2); }
+    .team-hd {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 12px;
+    }
+    .team-num  { font-size: 15px; font-weight: 900; }
+    .tag-row   { display: flex; gap: 5px; flex-wrap: wrap; }
+    .tag {
+      font-size: 11px; font-weight: 700;
+      border-radius: 5px; padding: 2px 7px; border: 1px solid;
+    }
+    .t-mixed  { color: var(--accent);  border-color: rgba(0,198,255,0.4);  background: rgba(0,198,255,0.1); }
+    .t-same   { color: var(--orange);  border-color: rgba(251,146,60,0.4); background: rgba(251,146,60,0.1); }
+    .t-triple { color: var(--yellow);  border-color: rgba(251,191,36,0.4); background: rgba(251,191,36,0.1); }
+    .t-dup    { color: var(--red);     border-color: rgba(248,113,113,0.4);background: rgba(248,113,113,0.1); }
+    .s-row {
+      display: flex; align-items: center; gap: 8px;
+      border-radius: 8px; padding: 7px 10px; margin-bottom: 6px;
+      border: 1px solid transparent;
+    }
+    .s-row:last-child { margin-bottom: 0; }
+    .s-row.male   { background: rgba(56,189,248,0.07); border-color: rgba(56,189,248,0.15); }
+    .s-row.female { background: rgba(244,114,182,0.07); border-color: rgba(244,114,182,0.15); }
+    .s-row.unknown { background: var(--surface2); }
+    .s-g  { flex-shrink: 0; font-size: 11px; font-weight: 700; border-radius: 5px; padding: 1px 6px; }
+    .s-no { flex-shrink: 0; font-size: 12px; color: var(--text2); }
+    .s-nm { font-size: 14px; font-weight: 700; }
+
+    /* ─── 편성 방식 선택 버튼 ─── */
+    .mode-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      padding: 20px 16px;
+      background: var(--surface); border: 2px solid var(--border);
+      border-radius: 12px; cursor: pointer; font-family: inherit;
+      transition: all 0.2s; text-align: center;
+    }
+    .mode-btn:hover {
+      border-color: rgba(0,198,255,0.35);
+      background: rgba(0,198,255,0.04);
+    }
+    .mode-btn.selected {
+      border-color: var(--accent);
+      background: rgba(0,198,255,0.08);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .mode-btn.selected-same {
+      border-color: var(--accent2);
+      background: rgba(124,106,255,0.08);
+      box-shadow: 0 0 0 1px var(--accent2);
+    }
+    .mode-icon { font-size: 32px; line-height: 1; }
+    .mode-name { font-size: 14px; font-weight: 800; color: var(--text); }
+    .mode-desc { font-size: 11px; color: var(--text3); line-height: 1.5; }
+    .mode-btn.selected .mode-name  { color: var(--accent); }
+    .mode-btn.selected-same .mode-name { color: var(--accent2); }
+
+    /* ─── 엑셀 다운로드 버튼 ─── */
+    .btn-excel {
+      padding: 9px 22px;
+      background: rgba(74,222,128,0.12);
+      border: 1px solid rgba(74,222,128,0.35);
+      border-radius: 9px; color: var(--green);
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      transition: all 0.18s; font-family: inherit;
+      white-space: nowrap;
+    }
+    .btn-excel:hover {
+      background: rgba(74,222,128,0.22);
+      border-color: rgba(74,222,128,0.6);
+    }
+
+    /* ─── 스피너 ─── */
+    .spinner {
+      display: inline-block; width: 14px; height: 14px;
+      border: 2px solid rgba(0,198,255,0.25);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle; margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ─── 스크롤바 ─── */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+
+    /* ─── 반응형 ─── */
+    @media (max-width: 600px) {
+      header { padding: 0 16px; gap: 10px; }
+      .logo-text p { display: none; }
+      main { padding: 18px 14px 60px; }
+      .card { padding: 16px; }
+      .stats-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════════ 헤더 + 탭 네비 ════════ -->
+<header>
+  <div class="logo">🏃</div>
+  <div class="logo-text">
+    <h1>체육수업 짝 편성</h1>
+    <p>학급 DB 기반 자동 짝 편성 프로그램</p>
+  </div>
+  <nav>
+    <button class="tab-btn active" onclick="switchTab('assign')">🎯 짝 편성</button>
+    <button class="tab-btn"       onclick="switchTab('manage')">🗂️ 학급 관리</button>
+  </nav>
+</header>
+
+<!-- ════════ 짝 편성 탭 ════════ -->
+<div class="page active" id="page-assign">
+<main>
+
+  <!-- ① 학급 선택 -->
+  <div class="card">
+    <div class="card-title">
+      <div class="card-icon">🏫</div>
+      ① 학급 선택
+    </div>
+    <div id="class-select-area">
+      <div class="info-box">
+        등록된 학급이 없습니다. <strong style="color:var(--accent)">학급 관리</strong> 탭에서 먼저 학급을 추가하세요.
+      </div>
+    </div>
+
+    <!-- 선택된 학급 학생 목록 -->
+    <div id="selected-class-info">
+      <div class="sci-header">
+        <span id="sci-label" style="font-size:13px;color:var(--text2)"></span>
+        <div style="display:flex;gap:7px;" id="sci-badges"></div>
+      </div>
+      <div class="t-scroll">
+        <table>
+          <thead><tr><th>번호</th><th>이름</th><th>성별</th></tr></thead>
+          <tbody id="sci-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ② 편성 방식 선택 -->
+  <div class="card">
+    <div class="card-title">
+      <div class="card-icon">⚙️</div>
+      ② 편성 방식 선택
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;" id="mode-grid">
+
+      <button class="mode-btn selected" id="mode-mixed" onclick="selectMode('mixed')">
+        <div class="mode-icon">👫</div>
+        <div class="mode-name">혼성 우선</div>
+        <div class="mode-desc">남학생 + 여학생 조합을 최대한 우선 편성합니다</div>
+      </button>
+
+      <button class="mode-btn" id="mode-same" onclick="selectMode('same')">
+        <div class="mode-icon">👬</div>
+        <div class="mode-name">동성 편성</div>
+        <div class="mode-desc">남학생끼리, 여학생끼리 같은 성별로만 편성합니다</div>
+      </button>
+
+    </div>
+  </div>
+
+  <!-- ③ 이전 짝 입력 -->
+  <div class="card">
+    <div class="card-title">
+      <div class="card-icon">📝</div>
+      ③ 이전 짝 입력 <span style="font-size:11px;color:var(--text3);font-weight:400;margin-left:4px;">(선택사항)</span>
+    </div>
+    <p class="hint">
+      이전 짝을 입력하면 같은 쌍이 다시 편성되지 않도록 우선합니다.<br>
+      한 줄에 한 쌍씩 입력하세요. &nbsp;예: <code style="color:var(--accent);font-size:12px;">김민수-박서연</code>
+    </p>
+    <textarea id="prev-pairs" rows="5"
+      placeholder="김민수-박서연&#10;이준호-최유나&#10;박민재-이가은"></textarea>
+    <div class="prev-count" id="prev-count"></div>
+  </div>
+
+  <!-- 실행 버튼 -->
+  <button class="btn-primary" id="btn-assign" disabled>🎯 짝 편성하기</button>
+  <div class="err-box" id="assign-error"></div>
+
+  <!-- ③ 결과 -->
+  <div id="result-wrap">
+    <div class="card">
+      <div class="card-title"><div class="card-icon">📊</div>편성 결과 요약</div>
+      <div class="stats-grid" id="stats-grid"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">
+        <div class="card-icon">👥</div>편성 결과
+        <span id="result-mode-badge" style="margin-left:8px;"></span>
+      </div>
+      <div class="teams-grid" id="teams-grid"></div>
+      <div style="display:flex;gap:10px;margin-top:18px;">
+        <button class="btn-ghost" id="btn-again" style="flex:1;">🔀 다시 편성하기</button>
+        <button class="btn-excel" id="btn-download">⬇️ 엑셀 다운로드</button>
+      </div>
+    </div>
+  </div>
+
+</main>
+</div><!-- /page-assign -->
+
+<!-- ════════ 학급 관리 탭 ════════ -->
+<div class="page" id="page-manage">
+<main>
+
+  <!-- 파일 업로드 -->
+  <div class="card">
+    <div class="card-title">
+      <div class="card-icon">📂</div>
+      학급 명렬표 업로드
+    </div>
+    <p class="hint" style="margin-bottom:12px;">
+      엑셀 파일(.xlsx)을 업로드하면 학급이 DB에 저장됩니다.<br>
+      <strong style="color:var(--text)">형식 A (기존 명렬표)</strong> — 컬럼: <code style="color:var(--accent)">반</code>(숫자), <code style="color:var(--accent)">번호</code>, <code style="color:var(--accent)">이름</code>, 4번째 열에 성별(남/여) &nbsp;·&nbsp; 머리말 행 자동 건너뜀<br>
+      <strong style="color:var(--text)">형식 B (직접 작성)</strong> — 컬럼: <code style="color:var(--accent)">학급</code>, <code style="color:var(--accent)">번호</code>, <code style="color:var(--accent)">이름</code>, <code style="color:var(--accent)">성별</code> &nbsp;·&nbsp; 여러 학급을 한 파일에 넣어도 됩니다
+    </p>
+
+    <div class="drop-zone" id="drop-zone">
+      <span class="drop-icon">📊</span>
+      <div class="drop-main" id="drop-text">엑셀 파일을 클릭하거나 여기에 드래그하세요</div>
+      <div class="drop-sub">지원 형식: .xlsx / .xls</div>
+    </div>
+    <input type="file" id="file-input" accept=".xlsx,.xls" />
+    <div class="err-box" id="file-error"></div>
+
+    <!-- 업로드 미리보기 -->
+    <div id="upload-preview" style="display:none; margin-top:20px;">
+      <div style="font-size:13px;color:var(--text2);margin-bottom:10px;">파일에서 발견된 학급</div>
+      <div id="upload-class-list" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;"></div>
+      <div class="t-scroll" style="max-height:220px;">
+        <table>
+          <thead><tr><th>학급</th><th>번호</th><th>이름</th><th>성별</th></tr></thead>
+          <tbody id="upload-tbody"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:14px;display:flex;gap:10px;justify-content:flex-end;">
+        <button class="btn-ghost" id="btn-cancel-upload">취소</button>
+        <button class="btn-primary" id="btn-save-upload" style="width:auto;padding:10px 28px;font-size:14px;">💾 저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 저장된 학급 목록 -->
+  <div class="card">
+    <div class="card-title">
+      <div class="card-icon">🗂️</div>
+      저장된 학급 목록
+      <span id="db-count-badge" style="margin-left:auto;margin-right:8px;"></span>
+      <button class="btn-danger" id="btn-clear-all" style="display:none;font-size:12px;padding:5px 12px;">🗑 전체 삭제</button>
+    </div>
+    <div class="class-grid" id="db-class-grid">
+      <div class="class-empty">저장된 학급이 없습니다.</div>
+    </div>
+  </div>
+
+</main>
+</div><!-- /page-manage -->
+
+
+<!-- ════════ 학급 상세 모달 ════════ -->
+<div id="modal-overlay" style="
+  display:none; position:fixed; inset:0; z-index:500;
+  background:rgba(0,0,0,0.6); backdrop-filter:blur(4px);
+  align-items:center; justify-content:center; padding:24px;
+">
+  <div id="modal-box" style="
+    background:#112234; border:1px solid var(--border);
+    border-radius:18px; padding:28px; width:100%; max-width:520px;
+    max-height:80vh; display:flex; flex-direction:column; gap:16px;
+  ">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div style="font-size:17px;font-weight:900;" id="modal-title"></div>
+      <button onclick="closeModal()" style="
+        background:var(--surface2);border:none;border-radius:8px;
+        width:32px;height:32px;cursor:pointer;color:var(--text2);
+        font-size:18px;display:flex;align-items:center;justify-content:center;
+        font-family:inherit;
+      ">×</button>
+    </div>
+    <div style="display:flex;gap:8px;" id="modal-badges"></div>
+    <div class="t-scroll" style="flex:1;overflow-y:auto;">
+      <table>
+        <thead><tr><th>번호</th><th>이름</th><th>성별</th></tr></thead>
+        <tbody id="modal-tbody"></tbody>
+      </table>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      <button class="btn-danger" id="modal-delete-btn">🗑 이 학급 삭제</button>
+      <button class="btn-ghost" onclick="closeModal()">닫기</button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+// ══════════════════════════════════════════════════════════
+//  유틸
+// ══════════════════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+
+function parseGender(raw) {
+  const v = String(raw ?? '').trim();
+  if (['남','남자','M','m','male','Male'].includes(v)) return '남';
+  if (['여','여자','F','f','female','Female'].includes(v)) return '여';
+  return null;
+}
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function wasPaired(a, b, prev) {
+  return prev.some(p =>
+    (p[0] === a.name && p[1] === b.name) ||
+    (p[0] === b.name && p[1] === a.name)
+  );
+}
+function parsePrevPairs(text) {
+  return text.split('\n')
+    .map(l => l.trim()).filter(l => l.includes('-'))
+    .map(l => { const p = l.split('-').map(s=>s.trim()); return p.length>=2?[p[0],p[1]]:null; })
+    .filter(Boolean);
+}
+function showErr(id, msg) {
+  const el = $(id);
+  el.textContent = msg; el.style.display = msg ? 'block' : 'none';
+}
+
+// ══════════════════════════════════════════════════════════
+//  로컬스토리지 DB  { classKey: { name, students:[{id,name,gender}] } }
+// ══════════════════════════════════════════════════════════
+const DB_KEY = 'pairmaker_classes_v1';
+
+function loadDB() {
+  try { return JSON.parse(localStorage.getItem(DB_KEY) || '{}'); }
+  catch { return {}; }
+}
+function saveDB(db) {
+  localStorage.setItem(DB_KEY, JSON.stringify(db));
+}
+
+// ══════════════════════════════════════════════════════════
+//  탭 전환
+// ══════════════════════════════════════════════════════════
+function switchTab(tab) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  $('page-' + tab).classList.add('active');
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    if (b.textContent.includes(tab === 'assign' ? '짝 편성' : '학급 관리'))
+      b.classList.add('active');
+  });
+  if (tab === 'assign') renderClassSelector();
+  if (tab === 'manage') renderDBGrid();
+}
+
+// ══════════════════════════════════════════════════════════
+//  학급 관리 탭 – 파일 업로드
+// ══════════════════════════════════════════════════════════
+let pendingData = null;   // 저장 전 파싱된 데이터
+
+function handleFile(file) {
+  if (!file) return;
+  showErr('file-error', '');
+  $('upload-preview').style.display = 'none';
+  pendingData = null;
+  $('drop-text').innerHTML = '<span class="spinner"></span>파일 읽는 중…';
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb    = XLSX.read(e.target.result, { type: 'binary' });
+      const errs  = [];
+      const classMap = {};   // { '3-1': [{id,name,gender}, …], … }
+
+      // 파일명에서 학년 추출 (예: "3학년" → "3"  /  "2026학년도_3학년" → "3")
+      // (?<!\d) : 앞이 숫자가 아닌 경우만,  (?!도) : '학년도'는 제외
+      const yearMatch = file.name.match(/(?<!\d)([1-9])학년(?!도)/);
+      const grade = yearMatch ? yearMatch[1] : '';
+
+      // ─────────────────────────────────────────────────────────────
+      // 시트 선택 전략 (중복 방지가 핵심)
+      //
+      // 이 파일처럼 "전체명렬" 시트 + 반별 시트가 동시에 있는 경우,
+      // 모든 시트를 읽으면 같은 학생이 중복 등록된다.
+      // 따라서 아래 우선순위로 딱 하나(또는 한 그룹)만 읽는다:
+      //
+      //  1순위: 헤더에 '학급/번호/이름/성별'이 있는 시트 (직접 작성 형식)
+      //  2순위: 시트명에 '전체'가 포함된 시트 중 첫 번째 하나만
+      //  3순위: 반별 시트(3-1, 3-2 …) 각각 읽기 — 전체명렬 없을 때만
+      // ─────────────────────────────────────────────────────────────
+
+      // 모든 시트 rows 미리 파싱
+      const allSheets = wb.SheetNames.map(sn => ({
+        sn,
+        rows: XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: null }),
+      }));
+
+      // ── 1순위: 헤더 형식('학급'/'번호'/'이름'/'성별') 탐색 ──────────
+      let parsed = false;
+      for (const { sn, rows } of allSheets) {
+        for (let ri = 0; ri < Math.min(rows.length, 10); ri++) {
+          const cells = (rows[ri] || []).map(c => String(c ?? '').trim());
+          const iNo   = cells.indexOf('번호');
+          const iName = cells.indexOf('이름');
+          const iGen  = cells.indexOf('성별');
+          if (iNo < 0 || iName < 0 || iGen < 0) continue;
+
+          // 헤더 발견 → 이 시트만 읽기
+          const iCls = cells.indexOf('학급');
+          for (let di = ri + 1; di < rows.length; di++) {
+            const row  = rows[di] || [];
+            const name = String(row[iName] ?? '').trim();
+            const id   = row[iNo];
+            if (!name || id == null) continue;
+            const cn = (iCls >= 0 && row[iCls] != null)
+              ? String(row[iCls]).trim()
+              : sn;
+            const gender = parseGender(row[iGen]);
+            if (!gender) errs.push(`[${sn}] "${name}": 성별 인식 불가`);
+            if (!classMap[cn]) classMap[cn] = [];
+            classMap[cn].push({ id: String(id), name, gender: gender || '?' });
+          }
+          parsed = true;
+          break;  // 이 시트는 완료
+        }
+        if (parsed) break;  // 첫 번째 헤더 시트만 사용
+      }
+
+      if (!parsed) {
+        // ── 형식A 파서: 0=반(정수), 1=번호(정수), 2=이름(문자), 3=성별 ──
+        // 헤더/제목행은 0열이 정수가 아니라 자동 건너뜀
+        function parseFormatA(rows, sn, forceCn) {
+          for (const row of rows) {
+            if (!row || row.length < 4) continue;
+            const [rawBan, rawNo, rawName, rawGender] = row;
+            if (typeof rawBan  !== 'number' || !Number.isInteger(rawBan))  continue;
+            if (typeof rawNo   !== 'number' || !Number.isInteger(rawNo))   continue;
+            if (typeof rawName !== 'string' || !rawName.trim())            continue;
+            const cn = forceCn || (grade ? `${grade}-${rawBan}` : `${rawBan}반`);
+            const gender = parseGender(rawGender);
+            if (!gender) errs.push(`[${sn}] "${rawName.trim()}": 성별 인식 불가`);
+            if (!classMap[cn]) classMap[cn] = [];
+            classMap[cn].push({ id: String(rawNo), name: rawName.trim(), gender: gender || '?' });
+          }
+        }
+
+        // ── 2순위: 시트명에 '전체' 포함된 시트 중 실제 데이터가 있는 첫 번째만 ──
+        // (전체명렬(1)처럼 데이터 없는 시트가 먼저 나올 수 있으므로 반드시 확인)
+        const allSheet = allSheets.find(s =>
+          s.sn.includes('전체') &&
+          s.rows.some(r => r && r.length >= 4 &&
+            typeof r[0] === 'number' && Number.isInteger(r[0]) &&
+            typeof r[1] === 'number' && Number.isInteger(r[1]) &&
+            typeof r[2] === 'string' && r[2].trim()
+          )
+        );
+        if (allSheet) {
+          parseFormatA(allSheet.rows, allSheet.sn, null);
+        } else {
+          // ── 3순위: 반별 시트(숫자-숫자) 각각 읽기 ─────────────────────
+          const perClass = allSheets.filter(s => /^\d+-\d+$/.test(s.sn));
+          if (perClass.length > 0) {
+            for (const { sn, rows } of perClass) {
+              parseFormatA(rows, sn, sn);  // forceCn = 시트명 그대로
+            }
+          } else {
+            // 최후 수단: 모든 시트 읽기
+            for (const { sn, rows } of allSheets) {
+              parseFormatA(rows, sn, null);
+            }
+          }
+        }
+      }
+
+      // 빈 학급 제거
+      for (const cn of Object.keys(classMap)) {
+        if (classMap[cn].length === 0) delete classMap[cn];
+      }
+
+      if (Object.keys(classMap).length === 0)
+        throw new Error('학생 데이터를 찾을 수 없습니다.\n파일 구조를 확인해 주세요.');
+
+      if (errs.length)
+        showErr('file-error', '⚠️ 일부 성별 오류 (해당 학생은 편성 제외):\n' + errs.slice(0, 8).join('\n'));
+
+      pendingData = classMap;
+      renderUploadPreview(classMap, file.name);
+      $('drop-text').textContent = '✅  ' + file.name;
+
+    } catch(err) {
+      showErr('file-error', '⚠️ ' + err.message);
+      $('drop-text').textContent = '엑셀 파일을 클릭하거나 여기에 드래그하세요';
+    }
+  };
+  reader.readAsBinaryString(file);
+}
+
+function renderUploadPreview(classMap, fileName) {
+  // 발견된 학급 칩
+  const classNames = Object.keys(classMap);
+  $('upload-class-list').innerHTML = classNames.map(n => `
+    <span class="badge b-total">${n} (${classMap[n].length}명)</span>
+  `).join('');
+
+  // 전체 미리보기 테이블
+  $('upload-tbody').innerHTML = classNames.flatMap(cn =>
+    classMap[cn].map(s => {
+      const gc = s.gender==='남'?'g-m':s.gender==='여'?'g-f':'g-u';
+      return `<tr>
+        <td style="color:var(--accent);font-weight:700">${cn}</td>
+        <td style="color:var(--text2)">${s.id}</td>
+        <td style="font-weight:600">${s.name}</td>
+        <td><span class="g-pill ${gc}">${s.gender}</span></td>
+      </tr>`;
+    })
+  ).join('');
+
+  $('upload-preview').style.display = 'block';
+}
+
+function saveUpload() {
+  if (!pendingData) return;
+  const db = loadDB();
+  let added = 0, updated = 0;
+  Object.entries(pendingData).forEach(([name, students]) => {
+    db[name] ? updated++ : added++;
+    db[name] = { name, students };
+  });
+  saveDB(db);
+  pendingData = null;
+  $('upload-preview').style.display = 'none';
+  $('drop-text').textContent = '엑셀 파일을 클릭하거나 여기에 드래그하세요';
+  $('file-input').value = '';
+  renderDBGrid();
+  alert(`저장 완료!\n신규 ${added}개 학급 추가 / ${updated}개 학급 업데이트`);
+}
+
+function cancelUpload() {
+  pendingData = null;
+  $('upload-preview').style.display = 'none';
+  $('drop-text').textContent = '엑셀 파일을 클릭하거나 여기에 드래그하세요';
+  $('file-input').value = '';
+  showErr('file-error', '');
+}
+
+// ══════════════════════════════════════════════════════════
+//  학급 관리 탭 – 저장된 학급 목록 렌더링
+// ══════════════════════════════════════════════════════════
+function renderDBGrid() {
+  const db      = loadDB();
+  const classes = Object.keys(db);
+  const grid    = $('db-class-grid');
+  const badge   = $('db-count-badge');
+
+  badge.innerHTML = classes.length > 0
+    ? `<span class="badge b-total">${classes.length}개 학급</span>` : '';
+
+  // 전체 삭제 버튼 표시/숨김
+  $('btn-clear-all').style.display = classes.length > 0 ? 'block' : 'none';
+
+  if (!classes.length) {
+    grid.innerHTML = '<div class="class-empty">저장된 학급이 없습니다.<br><br>위에서 엑셀 파일을 업로드하세요.</div>';
+    return;
+  }
+
+  grid.innerHTML = classes.sort().map(cn => {
+    const { students } = db[cn];
+    const m = students.filter(s=>s.gender==='남').length;
+    const f = students.filter(s=>s.gender==='여').length;
+    return `
+      <div class="class-item">
+        <div class="class-item-icon" style="cursor:pointer;" onclick="openModal('${cn}')">🏫</div>
+        <div class="class-item-info" style="cursor:pointer;" onclick="openModal('${cn}')">
+          <div class="class-item-name">${cn}</div>
+          <div class="class-item-meta">전체 ${students.length}명 &nbsp;·&nbsp; 남 ${m} / 여 ${f}</div>
+        </div>
+        <button
+          onclick="deleteClass('${cn}')"
+          title="${cn} 삭제"
+          style="
+            flex-shrink:0; width:28px; height:28px;
+            background:rgba(248,113,113,0.1); border:1px solid rgba(248,113,113,0.25);
+            border-radius:7px; color:var(--red); font-size:14px;
+            cursor:pointer; display:flex; align-items:center; justify-content:center;
+            transition:background 0.15s;
+          "
+          onmouseover="this.style.background='rgba(248,113,113,0.25)'"
+          onmouseout="this.style.background='rgba(248,113,113,0.1)'"
+        >🗑</button>
+      </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════════
+//  모달
+// ══════════════════════════════════════════════════════════
+let _modalClass = null;
+
+function openModal(cn) {
+  const db = loadDB();
+  const cls = db[cn]; if (!cls) return;
+  _modalClass = cn;
+
+  $('modal-title').textContent = cn;
+  const m = cls.students.filter(s=>s.gender==='남').length;
+  const f = cls.students.filter(s=>s.gender==='여').length;
+  $('modal-badges').innerHTML = `
+    <span class="badge b-total">전체 ${cls.students.length}명</span>
+    <span class="badge b-male">남 ${m}명</span>
+    <span class="badge b-female">여 ${f}명</span>`;
+
+  $('modal-tbody').innerHTML = cls.students.map(s => {
+    const gc = s.gender==='남'?'g-m':s.gender==='여'?'g-f':'g-u';
+    return `<tr>
+      <td style="color:var(--text2)">${s.id}</td>
+      <td style="font-weight:600">${s.name}</td>
+      <td><span class="g-pill ${gc}">${s.gender}</span></td>
+    </tr>`;
+  }).join('');
+
+  $('modal-delete-btn').onclick = () => deleteClass(cn);
+  $('modal-overlay').style.display = 'flex';
+}
+
+function closeModal() {
+  $('modal-overlay').style.display = 'none';
+  _modalClass = null;
+}
+
+function deleteClass(cn) {
+  if (!confirm(`"${cn}" 학급을 삭제할까요?\n\n이 작업은 되돌릴 수 없습니다.`)) return;
+  const db = loadDB();
+  delete db[cn];
+  saveDB(db);
+  closeModal();
+  renderDBGrid();
+  renderClassSelector();
+}
+
+function clearAllClasses() {
+  const db      = loadDB();
+  const classes = Object.keys(db);
+  if (!classes.length) return;
+  if (!confirm(`저장된 학급 ${classes.length}개를 모두 삭제할까요?\n\n이 작업은 되돌릴 수 없습니다.`)) return;
+  saveDB({});
+  closeModal();
+  renderDBGrid();
+  renderClassSelector();
+}
+
+$('modal-overlay').addEventListener('click', e => {
+  if (e.target === $('modal-overlay')) closeModal();
+});
+
+// ══════════════════════════════════════════════════════════
+//  짝 편성 탭 – 학급 선택기 렌더링
+// ══════════════════════════════════════════════════════════
+let selectedClass  = null;
+let assignMode     = 'mixed';   // 'mixed' | 'same'
+let lastTeams      = [];
+let lastPrev       = [];
+
+// 편성 방식 선택
+function selectMode(mode) {
+  assignMode = mode;
+  $('mode-mixed').className = 'mode-btn' + (mode === 'mixed' ? ' selected' : '');
+  $('mode-same').className  = 'mode-btn' + (mode === 'same'  ? ' selected-same' : '');
+}
+
+function renderClassSelector() {
+  const db      = loadDB();
+  const classes = Object.keys(db).sort();
+  const area    = $('class-select-area');
+
+  if (!classes.length) {
+    area.innerHTML = `<div class="info-box">
+      등록된 학급이 없습니다. <strong style="color:var(--accent)">학급 관리</strong> 탭에서 먼저 학급을 추가하세요.
+    </div>`;
+    selectedClass = null;
+    $('selected-class-info').style.display = 'none';
+    $('btn-assign').disabled = true;
+    return;
+  }
+
+  area.innerHTML = `<div class="class-select-grid" id="csb-grid">` +
+    classes.map(cn => {
+      const { students } = db[cn];
+      const isSel = selectedClass === cn;
+      return `<button class="class-select-btn ${isSel?'selected':''}" onclick="selectClass('${cn}')">
+        <span class="csb-icon">🏫</span>
+        <span class="csb-name">${cn}</span>
+        <span class="csb-count">${students.length}명</span>
+      </button>`;
+    }).join('') +
+  `</div>`;
+
+  // 선택 유지 또는 첫 번째로
+  if (selectedClass && !classes.includes(selectedClass)) selectedClass = null;
+  if (selectedClass) renderSelectedInfo(selectedClass);
+  else {
+    $('selected-class-info').style.display = 'none';
+    $('btn-assign').disabled = true;
+  }
+}
+
+function selectClass(cn) {
+  selectedClass = cn;
+  renderClassSelector();  // 선택 하이라이트 갱신
+  renderSelectedInfo(cn);
+  $('result-wrap').style.display = 'none';
+  showErr('assign-error', '');
+}
+
+function renderSelectedInfo(cn) {
+  const db  = loadDB();
+  const cls = db[cn]; if (!cls) return;
+
+  const valid = cls.students.filter(s => s.gender !== '?');
+  const m     = valid.filter(s => s.gender === '남').length;
+  const f     = valid.filter(s => s.gender === '여').length;
+
+  $('sci-label').textContent = `${cn} 학생 목록`;
+  $('sci-badges').innerHTML  = `
+    <span class="badge b-total">전체 ${valid.length}명</span>
+    <span class="badge b-male">남 ${m}명</span>
+    <span class="badge b-female">여 ${f}명</span>`;
+
+  $('sci-tbody').innerHTML = valid.map(s => {
+    const gc = s.gender==='남'?'g-m':s.gender==='여'?'g-f':'g-u';
+    return `<tr>
+      <td style="color:var(--text2)">${s.id}</td>
+      <td style="font-weight:600">${s.name}</td>
+      <td><span class="g-pill ${gc}">${s.gender}</span></td>
+    </tr>`;
+  }).join('');
+
+  $('selected-class-info').style.display = 'block';
+  $('btn-assign').disabled = valid.length < 2;
+}
+
+// ══════════════════════════════════════════════════════════
+//  짝 편성 알고리즘
+// ══════════════════════════════════════════════════════════
+
+/** 혼성 우선 편성 (기존) */
+function assignPairs(students, prev) {
+  let males   = shuffle(students.filter(s => s.gender === '남'));
+  let females = shuffle(students.filter(s => s.gender === '여'));
+  const teams = [];
+  const usedM = new Set(), usedF = new Set();
+
+  // 1) 혼성 매칭 (이전 짝 충돌 회피 우선)
+  for (const male of males) {
+    if (usedM.has(male.id)) continue;
+    let paired = false;
+    for (const female of females) {
+      if (usedF.has(female.id)) continue;
+      if (!wasPaired(male, female, prev)) {
+        teams.push([male, female]); usedM.add(male.id); usedF.add(female.id);
+        paired = true; break;
+      }
+    }
+    if (!paired) {
+      for (const female of females) {
+        if (usedF.has(female.id)) continue;
+        teams.push([male, female]); usedM.add(male.id); usedF.add(female.id);
+        break;
+      }
+    }
+  }
+
+  // 2) 남은 학생 동성 매칭
+  const rest = shuffle([
+    ...males.filter(s => !usedM.has(s.id)),
+    ...females.filter(s => !usedF.has(s.id)),
+  ]);
+  let i = 0;
+  while (i < rest.length) {
+    if (i + 1 < rest.length) { teams.push([rest[i], rest[i+1]]); i += 2; }
+    else { if (teams.length) teams[teams.length-1].push(rest[i]); else teams.push([rest[i]]); i++; }
+  }
+  return teams;
+}
+
+/**
+ * 동성 편성
+ * 남학생끼리, 여학생끼리 각각 짝을 만든다.
+ * 이전 짝 충돌을 피하고, 홀수이면 마지막 팀을 3인으로 처리.
+ */
+function assignSamePairs(students, prev) {
+  const teams = [];
+
+  function pairGroup(group) {
+    const shuffled = shuffle(group);
+    const used = new Set();
+
+    // 이전 짝 충돌 회피하며 매칭
+    for (let ai = 0; ai < shuffled.length; ai++) {
+      if (used.has(shuffled[ai].id)) continue;
+      const a = shuffled[ai];
+      let paired = false;
+
+      // 충돌 없는 상대 탐색
+      for (let bi = ai + 1; bi < shuffled.length; bi++) {
+        if (used.has(shuffled[bi].id)) continue;
+        const b = shuffled[bi];
+        if (!wasPaired(a, b, prev)) {
+          teams.push([a, b]);
+          used.add(a.id); used.add(b.id);
+          paired = true; break;
+        }
+      }
+      // 충돌 없는 상대가 없으면 아무나
+      if (!paired) {
+        for (let bi = ai + 1; bi < shuffled.length; bi++) {
+          if (used.has(shuffled[bi].id)) continue;
+          teams.push([shuffled[ai], shuffled[bi]]);
+          used.add(shuffled[ai].id); used.add(shuffled[bi].id);
+          break;
+        }
+      }
+    }
+
+    // 홀수 남은 1명 → 마지막 팀에 합류 (3인팀)
+    const leftover = shuffled.filter(s => !used.has(s.id));
+    if (leftover.length > 0) {
+      if (teams.length > 0) teams[teams.length - 1].push(leftover[0]);
+      else teams.push([leftover[0]]);
+    }
+  }
+
+  pairGroup(students.filter(s => s.gender === '남'));
+  pairGroup(students.filter(s => s.gender === '여'));
+  return teams;
+}
+
+function calcStats(teams, prev) {
+  let mixed=0, same=0, triple=0, dup=0;
+  for (const t of teams) {
+    if (t.length === 3) triple++;
+    const hasM = t.some(s=>s.gender==='남'), hasF = t.some(s=>s.gender==='여');
+    (hasM && hasF) ? mixed++ : same++;
+    for (let a=0;a<t.length;a++)
+      for (let b=a+1;b<t.length;b++)
+        if (wasPaired(t[a], t[b], prev)) dup++;
+  }
+  return { mixed, same, triple, dup };
+}
+
+// ══════════════════════════════════════════════════════════
+//  편성 실행 & 렌더링
+// ══════════════════════════════════════════════════════════
+function runAssign() {
+  showErr('assign-error', '');
+  $('result-wrap').style.display = 'none';
+
+  if (!selectedClass) { showErr('assign-error', '⚠️ 학급을 먼저 선택하세요.'); return; }
+
+  const db  = loadDB();
+  const cls = db[selectedClass];
+  if (!cls) { showErr('assign-error', '⚠️ 선택된 학급 데이터를 찾을 수 없습니다.'); return; }
+
+  const valid = cls.students.filter(s => s.gender !== '?');
+  if (valid.length < 2) { showErr('assign-error', '⚠️ 유효한 학생이 2명 이상 필요합니다.'); return; }
+
+  const prev  = parsePrevPairs($('prev-pairs').value);
+  const teams = assignMode === 'same'
+    ? assignSamePairs(valid, prev)
+    : assignPairs(valid, prev);
+  const stats = calcStats(teams, prev);
+
+  lastTeams = teams;
+  lastPrev  = prev;
+
+  // 결과 타이틀에 편성 방식 표시
+  $('result-mode-badge').innerHTML = assignMode === 'same'
+    ? '<span style="font-size:11px;font-weight:700;background:rgba(124,106,255,0.15);color:var(--accent2);border:1px solid rgba(124,106,255,0.3);border-radius:6px;padding:2px 9px;">동성 편성</span>'
+    : '<span style="font-size:11px;font-weight:700;background:rgba(0,198,255,0.12);color:var(--accent);border:1px solid rgba(0,198,255,0.3);border-radius:6px;padding:2px 9px;">혼성 우선</span>';
+
+  renderStats(valid.length, teams, stats);
+  renderTeams(teams, prev);
+
+  $('result-wrap').style.display = 'block';
+  setTimeout(() => {
+    $('result-wrap').scrollIntoView({ behavior:'smooth', block:'start' });
+    document.querySelectorAll('.team-card').forEach((el, i) => {
+      setTimeout(() => el.classList.add('show'), i * 42);
+    });
+  }, 60);
+}
+
+function renderStats(total, teams, s) {
+  const items = [
+    { label:'전체 학생',    val:`${total}명`,      color:'var(--accent)'  },
+    { label:'총 팀 수',     val:`${teams.length}팀`, color:'var(--accent2)' },
+    { label:'혼성 팀',      val:`${s.mixed}팀`,    color:'var(--green)'  },
+    { label:'동성 팀',      val:`${s.same}팀`,     color:'var(--orange)' },
+    { label:'3인 팀',       val:`${s.triple}팀`,   color:'var(--yellow)' },
+    { label:'이전 짝 중복', val:`${s.dup}건`,      color: s.dup>0?'var(--red)':'var(--green)' },
+  ];
+  $('stats-grid').innerHTML = items.map(it =>
+    `<div class="stat-box" style="border-color:${it.color}1a">
+      <div class="stat-label">${it.label}</div>
+      <div class="stat-val" style="color:${it.color}">${it.val}</div>
+    </div>`
+  ).join('');
+}
+
+function renderTeams(teams, prev) {
+  $('teams-grid').innerHTML = teams.map((team, idx) => {
+    const hasM = team.some(s=>s.gender==='남'), hasF = team.some(s=>s.gender==='여');
+    const isMixed  = hasM && hasF;
+    const isTriple = team.length === 3;
+    const hasDup   = team.some((a,ai) => team.some((b,bi) => ai<bi && wasPaired(a,b,prev)));
+    const tags = [
+      isMixed  ? '<span class="tag t-mixed">혼성</span>'  : '<span class="tag t-same">동성</span>',
+      isTriple ? '<span class="tag t-triple">3인</span>' : '',
+      hasDup   ? '<span class="tag t-dup">중복</span>'   : '',
+    ].join('');
+    const rows = team.map(s => {
+      const cls   = s.gender==='남'?'male':s.gender==='여'?'female':'unknown';
+      const gpill = s.gender==='남'
+        ? `<span class="s-g g-m">남</span>`
+        : s.gender==='여'
+        ? `<span class="s-g g-f">여</span>`
+        : `<span class="s-g g-u">?</span>`;
+      return `<div class="s-row ${cls}">${gpill}<span class="s-no">${s.id}번</span><span class="s-nm">${s.name}</span></div>`;
+    }).join('');
+    return `<div class="team-card ${isMixed?'mixed':''}">
+      <div class="team-hd"><span class="team-num">${idx+1}조</span><div class="tag-row">${tags}</div></div>
+      ${rows}
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════════
+//  엑셀 다운로드
+// ══════════════════════════════════════════════════════════
+/**
+ * 두 개의 시트로 구성된 엑셀 파일을 생성·다운로드
+ *  - Sheet1 "짝편성결과" : 조번호 / 번호 / 이름 / 성별 / 비고(3인팀/중복)
+ *  - Sheet2 "이전짝목록" : 이번 편성 결과를 "이름1-이름2" 형태로 정리 (다음 회차 이전짝 입력용)
+ */
+function downloadExcel() {
+  if (!lastTeams.length) return;
+
+  const now       = new Date();
+  const dateStr   = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}`;
+  const timeStr   = `${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
+  const className = selectedClass || '학급';
+
+  /* ── Sheet1: 편성 결과 ── */
+  const resultRows = [['조', '번호', '이름', '성별', '비고']];
+  lastTeams.forEach((team, idx) => {
+    const isTriple = team.length === 3;
+    team.forEach((s, si) => {
+      const hasDup = team.some((b, bi) => si !== bi && wasPaired(s, b, lastPrev));
+      const notes  = [];
+      if (isTriple) notes.push('3인팀');
+      if (hasDup)   notes.push('이전짝중복');
+      resultRows.push([
+        `${idx + 1}조`,
+        s.id,
+        s.name,
+        s.gender,
+        notes.join(' / ') || '',
+      ]);
+    });
+    // 팀 사이에 빈 줄 삽입 (가독성)
+    resultRows.push(['', '', '', '', '']);
+  });
+
+  /* ── Sheet2: 다음 회차용 이전짝 목록 ── */
+  const pairRows = [['이전짝 (다음 회차 입력용)'], ['※ 아래 내용을 그대로 복사해서 "이전 짝 입력" 칸에 붙여넣으세요']];
+  lastTeams.forEach(team => {
+    for (let a = 0; a < team.length; a++) {
+      for (let b = a + 1; b < team.length; b++) {
+        pairRows.push([`${team[a].name}-${team[b].name}`]);
+      }
+    }
+  });
+
+  /* ── 워크북 생성 ── */
+  const wb  = XLSX.utils.book_new();
+
+  const ws1 = XLSX.utils.aoa_to_sheet(resultRows);
+  // 열 너비 설정
+  ws1['!cols'] = [
+    { wch: 6 }, { wch: 6 }, { wch: 12 }, { wch: 5 }, { wch: 16 }
+  ];
+  XLSX.utils.book_append_sheet(wb, ws1, '짝편성결과');
+
+  const ws2 = XLSX.utils.aoa_to_sheet(pairRows);
+  ws2['!cols'] = [{ wch: 20 }];
+  XLSX.utils.book_append_sheet(wb, ws2, '이전짝목록');
+
+  /* ── 다운로드 ── */
+  XLSX.writeFile(wb, `짝편성_${className}_${dateStr}_${timeStr}.xlsx`);
+}
+
+// ══════════════════════════════════════════════════════════
+//  이벤트 바인딩
+// ══════════════════════════════════════════════════════════
+$('drop-zone').addEventListener('click', () => $('file-input').click());
+$('file-input').addEventListener('change', e => handleFile(e.target.files[0]));
+$('drop-zone').addEventListener('dragover',  e => { e.preventDefault(); $('drop-zone').classList.add('over'); });
+$('drop-zone').addEventListener('dragleave', ()  => $('drop-zone').classList.remove('over'));
+$('drop-zone').addEventListener('drop', e => {
+  e.preventDefault(); $('drop-zone').classList.remove('over');
+  handleFile(e.dataTransfer.files[0]);
+});
+$('btn-clear-all').addEventListener('click', clearAllClasses);
+$('btn-save-upload').addEventListener('click',   saveUpload);
+$('btn-cancel-upload').addEventListener('click', cancelUpload);
+$('btn-assign').addEventListener('click', runAssign);
+$('btn-again').addEventListener('click',  runAssign);
+$('btn-download').addEventListener('click', downloadExcel);
+$('prev-pairs').addEventListener('input', () => {
+  const p = parsePrevPairs($('prev-pairs').value);
+  $('prev-count').textContent = p.length > 0 ? `✓ ${p.length}쌍 인식됨` : '';
+});
+
+// ── 초기 로드
+renderClassSelector();
+renderDBGrid();
+</script>
+</body>
+</html>
